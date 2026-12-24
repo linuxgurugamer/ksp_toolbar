@@ -51,8 +51,6 @@ namespace Toolbar {
 							stopDragging();
 							fireDrag();
 						}
-
-						cursorTexture_ = null;
 					}
 				}
 			}
@@ -62,17 +60,6 @@ namespace Toolbar {
 		}
 
 		internal event DragHandler OnDrag;
-
-		private Texture2D cursorTexture_;
-		private Texture2D CursorTexture {
-			get {
-				if (cursorTexture_ == null) {
-					cursorTexture_ = Utils.GetTextureFromFile(cursorTexturePath, false);
-                    Log.info("CursorTexture, GetTextureFromfile, cursorTexturePath: " + cursorTexturePath);
-				}
-				return cursorTexture_;
-			}
-		}
 
 		protected Rectangle rect;
 
@@ -131,7 +118,7 @@ namespace Toolbar {
 				bool inArea = isInArea(mousePos) && ((handleAreaCheck == null) || handleAreaCheck(mousePos));
 				bool setCursor = inArea || Dragging;
 				if (setCursor) {
-				    Cursor.SetCursor(CursorTexture, cursorHotSpot, CursorMode.ForceSoftware);
+				    Cursor.SetCursor(Utils.GetCursorTexture(cursorTexturePath), cursorHotSpot, CursorMode.ForceSoftware);
 				}
 				return setCursor;
 			} else {

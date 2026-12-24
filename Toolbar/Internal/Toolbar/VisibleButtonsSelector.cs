@@ -64,6 +64,13 @@ namespace Toolbar
             {
                 buttons.Add(new Button(command));
             }
+            OnDestroy += () =>
+            {
+                foreach (Button button in buttons)
+                {
+                    button.Destroy();
+                }
+            };
         }
 
         internal override void drawContents()

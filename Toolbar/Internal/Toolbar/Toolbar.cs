@@ -389,6 +389,16 @@ namespace Toolbar
                 ToolbarManager.InternalInstance.OnCommandAdded -= updateVisibleButtons;
             }
 
+            foreach (Toolbar folder in new List<Toolbar>(folders.Values))
+            {
+                folder.destroy();
+            }
+            // disconnect the buttons from their commands, which live on
+            foreach (Button button in new List<Button>(buttons))
+            {
+                button.Destroy();
+            }
+
             editorLockToolbar.draw(false);
             editorLockDrag.draw(false);
             editorLockReorder.draw(false);
@@ -2038,7 +2048,7 @@ namespace Toolbar
                 bool setCursor = (hoveredButton != null) || (draggedButton != null);
                 if (setCursor)
                 {
-                    Cursor.SetCursor(Utils.GetTextureFromFile("000_Toolbar/move-cursor", false), new Vector2(10, 10), CursorMode.ForceSoftware);
+                    Cursor.SetCursor(Utils.GetCursorTexture("000_Toolbar/move-cursor"), new Vector2(10, 10), CursorMode.ForceSoftware);
                 }
                 return setCursor;
             }

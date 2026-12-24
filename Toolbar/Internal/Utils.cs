@@ -132,6 +132,7 @@ namespace Toolbar
                     Buffer.BlockCopy(bytes, DDS_HEADER_SIZE, dxtBytes, 0, bytes.Length - DDS_HEADER_SIZE);
 
                     // load the texture
+                    UnityEngine.Object.Destroy(texture);
                     texture = new Texture2D(width, height, texFmt, false);
                     texture.LoadRawTextureData(dxtBytes);
                     texture.Apply();
@@ -146,8 +147,14 @@ namespace Toolbar
 
             return true;
         }
-        internal static Texture2D GetTexture(string texturePath)
+        /// <summary>
+        /// Gets a texture from a file, or from the game database if there is no such file.
+        /// </summary>
+        /// <param name="loadedFromFile">true if the texture was newly created from a file. The caller must destroy it when it is no longer needed.
+        /// Textures from the game database are shared and must not be destroyed.</param>
+        internal static Texture2D GetTexture(string texturePath, out bool loadedFromFile)
         {
+            loadedFromFile = false;
             Texture2D tmptexture = null;
             string filePath = TexPathname(texturePath);
             if (!Utils.TextureFileExists(filePath))
@@ -165,6 +172,7 @@ namespace Toolbar
             else
             {
                 tmptexture = GetTextureFromFile(texturePath, false);
+                loadedFromFile = tmptexture != null;
 
                 if (tmptexture == null)
                     Log.info("GetTexture, texture not found after check for file, texturePath: " + texturePath);
@@ -244,7 +252,24 @@ namespace Toolbar
             if (LoadImageFromFile(ref tex, TexPathname(path)))
                 return tex;
             Log.error("GetTextureFromFile, error loading: " + TexPathname(path));
+            UnityEngine.Object.Destroy(tex);
             return null;
+        }
+
+        static readonly Dictionary<string, Texture2D> cursorTextures = new Dictionary<string, Texture2D>();
+
+        /// <summary>
+        /// Gets a mouse cursor texture. Cursors are set every frame, so each texture is loaded only once and then shared.
+        /// </summary>
+        internal static Texture2D GetCursorTexture(string path)
+        {
+            Texture2D tex;
+            if (!cursorTextures.TryGetValue(path, out tex) || (tex == null))
+            {
+                tex = GetTextureFromFile(path, false);
+                cursorTextures[path] = tex;
+            }
+            return tex;
         }
     }
 }
