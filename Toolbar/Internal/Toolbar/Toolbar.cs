@@ -389,6 +389,9 @@ namespace Toolbar
                 ToolbarManager.InternalInstance.OnCommandAdded -= updateVisibleButtons;
             }
 
+            // the mouse cannot leave a button that is gone, so tell the button now
+            handleMouseHover(null);
+
             foreach (Toolbar folder in new List<Toolbar>(folders.Values))
             {
                 folder.destroy();
@@ -1093,20 +1096,31 @@ namespace Toolbar
                         pos = new Vector2(Screen.width, Screen.height);
                     }
 
-                    Vector2 newSize = drawable.Draw(pos);
+                    Vector2 newSize;
+                    GUISkin oldSkin = GUI.skin;
+                    Color oldColor = GUI.color;
+                    bool oldEnabled = GUI.enabled;
+                    try
+                    {
+                        newSize = drawable.Draw(pos);
+                    }
+                    catch (ExitGUIException)
+                    {
+                        // used by Unity to stop processing the current event, not an error
+                        throw;
+                    }
+                    catch (Exception e)
+                    {
+                        button.command.logDrawableError(e);
+                        GUI.skin = oldSkin;
+                        GUI.color = oldColor;
+                        GUI.enabled = oldEnabled;
+                        continue;
+                    }
                     if (Event.current.type == EventType.Repaint)
                     {
-                        if (!newSize.Equals(size))
-                        {
-                            if (haveOldSize)
-                            {
-                                drawableSizes[button] = newSize;
-                            }
-                            else
-                            {
-                                drawableSizes.Add(button, newSize);
-                            }
-                        }
+                        // always remember the first size, even if it is the assumed one, or the drawable stays off-screen
+                        drawableSizes[button] = newSize;
                     }
                 }
                 else
@@ -1143,7 +1157,14 @@ namespace Toolbar
                     IDrawable drawable = button.command.Drawable;
                     if (drawable != null)
                     {
-                        drawable.Update();
+                        try
+                        {
+                            drawable.Update();
+                        }
+                        catch (Exception e)
+                        {
+                            button.command.logDrawableError(e);
+                        }
                     }
                 }
             }
@@ -1158,7 +1179,7 @@ namespace Toolbar
                 }
 
                 // auto-close drop-down menu when pause menu is opened
-                if (Utils.isPauseMenuOpen())
+                if ((dropdownMenu != null) && Utils.isPauseMenuOpen())
                 {
                     dropdownMenu.destroy();
                     dropdownMenu = null;
