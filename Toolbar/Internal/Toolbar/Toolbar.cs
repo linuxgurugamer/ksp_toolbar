@@ -779,9 +779,8 @@ namespace Toolbar
                 {
                     // make it roughly a square
                     int columns = Mathf.CeilToInt(Mathf.Sqrt(count));
-                    // they're all the same size, so let's just take the first one
-                    Button firstVisibleButton = buttons.First((b) => !b.Equals(dropdownMenuButton) && isEffectivelyUserVisible(b));
-                    float buttonWidth = firstVisibleButton.Size.x;
+                    // buttons with text can be wider than buttons with icons
+                    float buttonWidth = buttons.Where((b) => !b.Equals(dropdownMenuButton) && isEffectivelyUserVisible(b)).Max(b => b.Size.x);
                     return buttonWidth * columns + BUTTON_SPACING * (columns - 1) + PADDING * 2;
                 }
             }

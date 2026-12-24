@@ -101,7 +101,7 @@ namespace Toolbar {
 						throw new ArgumentException("texture path must use forward slash instead of backslash: " + value);
 					}
 
-					if (!string.Equals(texturePath_, value)) {
+					if (!string.Equals(bigTexturePath_, value)) {
                         bigTexturePath_ = value;
 
 						fireChange();
@@ -167,7 +167,7 @@ namespace Toolbar {
 		public bool EffectivelyVisible {
 			get {
 				if (!destroyed) {
-					if (Visible && (TexturePath != null)) {
+					if (Visible && ((TexturePath != null) || (Text != null))) {
 						try {
 							return (Visibility == null) || Visibility.Visible;
 						} catch (Exception e) {

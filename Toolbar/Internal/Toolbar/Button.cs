@@ -101,8 +101,9 @@ namespace Toolbar
                     }
                     else
                     {
+                        // recreate the style, its font size depends on the scale
+                        style_ = null;
                         var s = Style;
-                        s.fontSize = Style.fontSize * oldScale / 24;
                         var tmpsize_ = s.CalcSize(Content);
                         tmpsize_.x += s.padding.left + s.padding.right;
                         tmpsize_.y += s.padding.top + s.padding.bottom;
@@ -258,6 +259,7 @@ namespace Toolbar
                 {
                     style_ = new GUIStyle(toolbarDropdown ? GUIStyle.none : GUI.skin.button);
                     style_.alignment = TextAnchor.MiddleCenter;
+                    style_.fontSize = style_.fontSize * oldScale / 24;
                     style_.normal.textColor = command.TextColor;
                     style_.onHover.textColor = command.TextColor;
                     style_.hover.textColor = command.TextColor;
@@ -445,9 +447,7 @@ namespace Toolbar
             {
                 bool oldEnabled = GUI.enabled;
                 GUI.enabled = enabled && command.Enabled;
-                var s = Style;
-                s.fontSize = Style.fontSize * oldScale / 24;
-                bool clicked = GUI.Button(rect, Content, s);
+                bool clicked = GUI.Button(rect, Content, Style);
 
                 GUI.enabled = oldEnabled;
 
