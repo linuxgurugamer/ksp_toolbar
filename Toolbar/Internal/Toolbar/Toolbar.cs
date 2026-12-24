@@ -1376,7 +1376,8 @@ namespace Toolbar
 
         private bool textureExists(string texturePath)
         {
-            return Utils.TextureFileExists(Utils.TexPathname(texturePath));
+            // the icon picker offers all textures in the game database, which also has file types we cannot load ourselves
+            return Utils.TextureFileExists(Utils.TexPathname(texturePath)) || GameDatabase.Instance.ExistsTexture(texturePath);
         }
 
         internal void saveSettings(ConfigNode toolbarNode)
