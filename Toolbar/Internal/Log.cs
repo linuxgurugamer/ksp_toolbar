@@ -47,7 +47,8 @@ namespace Toolbar {
 #if DEBUG
 			LogLevel.INFO;
 #else
-			LogLevel.WARN;
+			// info and warning messages can be turned on with logLevel in the settings file
+			LogLevel.ERROR;
 #endif
 
 		internal static void trace(string message, params object[] @params) {
@@ -87,20 +88,12 @@ namespace Toolbar {
 					case LogLevel.DEBUG:
 						goto case LogLevel.INFO;
 					case LogLevel.INFO:
-#if DEBUG
 						logMethod = Debug.Log;
 						break;
-#else
-						return;
-#endif
 
 					case LogLevel.WARN:
-#if DEBUG
 						logMethod = Debug.LogWarning;
 						break;
-#else
-						return;
-#endif
 
 					case LogLevel.ERROR:
 						logMethod = Debug.LogError;

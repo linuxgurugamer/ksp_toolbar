@@ -71,16 +71,21 @@ namespace Toolbar
         }
 
         private Vector2? size_ = null;
-        private int oldSavedScale = 24;
+        private int oldScale = 24;
         internal Vector2 Size
         {
             get
             {
-                if (size_ == null || (toolbar != null && oldSavedScale != toolbar.savedScale))
+                if (size_ == null || (toolbar != null && oldScale != toolbar.adjustedSavedScale))
                 {
                     if (toolbar != null)
                     {
-                        oldSavedScale = toolbar.savedScale;
+                        if (oldScale != toolbar.adjustedSavedScale)
+                        {
+                            // the texture and font size depend on the scale, too
+                            clearCaches();
+                            oldScale = toolbar.adjustedSavedScale;
+                        }
                         toolbar.scaleChanged = true;
                     }
                     if (toolbarDropdown)
@@ -92,12 +97,13 @@ namespace Toolbar
                         if (toolbar != null)
                             size_ = new Vector2(toolbar.adjustedSavedScale + PADDING * 2, toolbar.adjustedSavedScale + PADDING * 2);
                         else
-                            size_ = new Vector2(oldSavedScale, oldSavedScale);
+                            size_ = new Vector2(oldScale, oldScale);
                     }
                     else
                     {
+                        // recreate the style, its font size depends on the scale
+                        style_ = null;
                         var s = Style;
-                        s.fontSize = Style.fontSize * oldSavedScale / 24;
                         var tmpsize_ = s.CalcSize(Content);
                         tmpsize_.x += s.padding.left + s.padding.right;
                         tmpsize_.y += s.padding.top + s.padding.bottom;
@@ -124,6 +130,8 @@ namespace Toolbar
             }
         }
 
+        // true if texture_ was created for this button only, false if it is shared (game database, broken button texture)
+        private bool textureOwned;
         private Texture2D texture_;
         private Texture2D Texture
         {
@@ -134,6 +142,7 @@ namespace Toolbar
                     try
                     {
                         Texture2D tmptexture_ = null;
+                        bool loadedFromFile;
 
                         if (command.BigTexturePath != null)
                         {
@@ -152,18 +161,23 @@ namespace Toolbar
                             //Debug.Log("Texture, t: [" + t + "], toolbar.adjustedSavedScale: " + toolbar.adjustedSavedScale);
                             //Debug.Log("command.BigTexturePath: " + command.BigTexturePath);
                             //Debug.Log("command.TexturePath: " + command.TexturePath);
-                            tmptexture_ = Utils.GetTexture(t);
+                            tmptexture_ = Utils.GetTexture(t, out loadedFromFile);
                         }
                         else
                         {
                             Log.info("Texture, command.TexturePath: [" + command.TexturePath + "]");
-                            tmptexture_ = Utils.GetTexture(command.TexturePath);
+                            tmptexture_ = Utils.GetTexture(command.TexturePath, out loadedFromFile);
                         }
                         if (tmptexture_ != null)
                         {
                             if ((tmptexture_.width > MAX_TEX_WIDTH) || (tmptexture_.height > MAX_TEX_HEIGHT))
                             {
                                 Log.error("button texture exceeds {0}x{1} pixels, ignoring texture: {2}", MAX_TEX_WIDTH, MAX_TEX_HEIGHT, command.FullId);
+                                if (loadedFromFile)
+                                {
+                                    UnityEngine.Object.Destroy(tmptexture_);
+                                    loadedFromFile = false;
+                                }
                                 tmptexture_ = BrokenButtonTexture;
                             }
 
@@ -171,7 +185,12 @@ namespace Toolbar
                             {
                                 // Make a copy here so we don't change what's in the game database
                                 texture_ = UnityEngine.Object.Instantiate(tmptexture_) as Texture2D;
-     
+                                textureOwned = true;
+                                if (loadedFromFile)
+                                {
+                                    UnityEngine.Object.Destroy(tmptexture_);
+                                }
+
                                 if (texture_ == null)
                                 {
                                     Log.error("texture_ is null, unable to instantiate copy");
@@ -181,6 +200,7 @@ namespace Toolbar
                                     Texture2D newTexture2DInARGB32 = new Texture2D(texture_.width, texture_.height, TextureFormat.ARGB32, false);
                                     newTexture2DInARGB32.SetPixels(texture_.GetPixels());
                                     newTexture2DInARGB32.Apply();
+                                    UnityEngine.Object.Destroy(texture_);
                                     texture_ = newTexture2DInARGB32;
                                 }
                                 if (texture_.format == TextureFormat.DXT1)
@@ -188,6 +208,7 @@ namespace Toolbar
                                     Texture2D newTexture2DInARGB32 = new Texture2D(texture_.width, texture_.height, TextureFormat.RGB24, false);
                                     newTexture2DInARGB32.SetPixels(texture_.GetPixels());
                                     newTexture2DInARGB32.Apply();
+                                    UnityEngine.Object.Destroy(texture_);
                                     texture_ = newTexture2DInARGB32;
                                 }
                                 LocalTextureScale.Point(texture_, (int)toolbar.adjustedSavedScale, (int)toolbar.adjustedSavedScale);
@@ -195,6 +216,7 @@ namespace Toolbar
                             else
                             {
                                 texture_ = tmptexture_;
+                                textureOwned = loadedFromFile;
                             }
 
                         }
@@ -220,6 +242,7 @@ namespace Toolbar
                     catch (Exception e)
                     {
                         Log.error(e, "error while loading button texture: {0}", command.TexturePath);
+                        releaseTexture();
                         texture_ = BrokenButtonTexture;
                     }
                 }
@@ -236,6 +259,7 @@ namespace Toolbar
                 {
                     style_ = new GUIStyle(toolbarDropdown ? GUIStyle.none : GUI.skin.button);
                     style_.alignment = TextAnchor.MiddleCenter;
+                    style_.fontSize = style_.fontSize * oldScale / 24;
                     style_.normal.textColor = command.TextColor;
                     style_.onHover.textColor = command.TextColor;
                     style_.hover.textColor = command.TextColor;
@@ -272,6 +296,21 @@ namespace Toolbar
             }
         }
 
+        private static Texture2D menuOptionHoverTexture_;
+        private static Texture2D MenuOptionHoverTexture
+        {
+            get
+            {
+                if (menuOptionHoverTexture_ == null)
+                {
+                    menuOptionHoverTexture_ = new Texture2D(1, 1);
+                    menuOptionHoverTexture_.SetPixel(0, 0, XKCDColors.DarkOrange);
+                    menuOptionHoverTexture_.Apply();
+                }
+                return menuOptionHoverTexture_;
+            }
+        }
+
         private GUIStyle menuOptionStyle_;
         private GUIStyle MenuOptionStyle
         {
@@ -279,14 +318,10 @@ namespace Toolbar
             {
                 if (menuOptionStyle_ == null)
                 {
-                    Texture2D orangeBgTex = new Texture2D(1, 1);
-                    orangeBgTex.SetPixel(0, 0, XKCDColors.DarkOrange);
-                    orangeBgTex.Apply();
-
                     menuOptionStyle_ = new GUIStyle(GUI.skin.label);
-                    menuOptionStyle_.hover.background = orangeBgTex;
+                    menuOptionStyle_.hover.background = MenuOptionHoverTexture;
                     menuOptionStyle_.hover.textColor = Color.white;
-                    menuOptionStyle_.onHover.background = orangeBgTex;
+                    menuOptionStyle_.onHover.background = MenuOptionHoverTexture;
                     menuOptionStyle_.onHover.textColor = Color.white;
                     menuOptionStyle_.wordWrap = false;
                     menuOptionStyle_.margin = new RectOffset(0, 0, 1, 1);
@@ -362,8 +397,8 @@ namespace Toolbar
                 command.mouseLeave();
             };
 
-            command.OnChange += () => clearCaches();
-            command.OnDestroy += () => Destroy();
+            command.OnChange += clearCaches;
+            command.OnDestroy += Destroy;
 
             if (toolbar != null)
             {
@@ -371,9 +406,19 @@ namespace Toolbar
             }
         }
 
+        private void releaseTexture()
+        {
+            if (textureOwned && (texture_ != null))
+            {
+                UnityEngine.Object.Destroy(texture_);
+            }
+            texture_ = null;
+            textureOwned = false;
+        }
+
         private void clearCaches()
         {
-            texture_ = null;
+            releaseTexture();
             content_ = null;
             style_ = null;
             size_ = null;
@@ -402,9 +447,7 @@ namespace Toolbar
             {
                 bool oldEnabled = GUI.enabled;
                 GUI.enabled = enabled && command.Enabled;
-                var s = Style;
-                s.fontSize = Style.fontSize * oldSavedScale / 24;
-                bool clicked = GUI.Button(rect, Content, s);
+                bool clicked = GUI.Button(rect, Content, Style);
 
                 GUI.enabled = oldEnabled;
 
@@ -517,10 +560,13 @@ namespace Toolbar
             if (!destroyed)
             {
                 destroyed = true;
+                command.OnChange -= clearCaches;
+                command.OnDestroy -= Destroy;
                 if (toolbar != null)
                 {
                     toolbar.OnSkinChange -= clearCaches;
                 }
+                clearCaches();
                 fireDestroy();
             }
         }

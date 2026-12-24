@@ -70,6 +70,12 @@ namespace Toolbar {
 					}
 				}
 			}
+
+			OnDestroy += () => {
+				foreach (Button button in buttons) {
+					button.Destroy();
+				}
+			};
 		}
 
 		internal override void drawContents() {

@@ -216,6 +216,8 @@ namespace Toolbar
             }
         }
 
+        private static int nextLockId = 0;
+
         private Mode mode;
         private Toolbar parentToolbar;
         private Rectangle rect;
@@ -269,9 +271,9 @@ namespace Toolbar
         private Rect draggedButtonRect;
         private Button buttonOrderHoveredButton;
         private List<string> savedButtonOrder = new List<string>();
-        private EditorLock editorLockToolbar = new EditorLock("ToolbarPlugin_toolbar");
-        private EditorLock editorLockDrag = new EditorLock("ToolbarPlugin_drag");
-        private EditorLock editorLockReorder = new EditorLock("ToolbarPlugin_buttonReorder");
+        private EditorLock editorLockToolbar;
+        private EditorLock editorLockDrag;
+        private EditorLock editorLockReorder;
         internal Dictionary<string, Toolbar> folders = new Dictionary<string, Toolbar>();
         internal Dictionary<Button, Toolbar> folderButtons = new Dictionary<Button, Toolbar>();
         private Dictionary<string, FolderSettings> savedFolderSettings = new Dictionary<string, FolderSettings>();
@@ -289,6 +291,12 @@ namespace Toolbar
             this.parentToolbar = parentToolbar;
             this.relativePosition = preferredRelativePosition;
 
+            // toolbars and folders must not share lock IDs, or they would release each other's locks
+            int lockId = nextLockId++;
+            editorLockToolbar = new EditorLock("ToolbarPlugin_toolbar_" + lockId);
+            editorLockDrag = new EditorLock("ToolbarPlugin_drag_" + lockId);
+            editorLockReorder = new EditorLock("ToolbarPlugin_buttonReorder_" + lockId);
+
             visibleButtons = new VisibleButtons(buttons, isEffectivelyUserVisible);
 
             autoHideUnimportantButtonAlpha.a = 0.4f;
@@ -296,15 +304,16 @@ namespace Toolbar
             rect = new Rectangle(new Rect(DEFAULT_X, DEFAULT_Y, DEFAULT_WIDTH, float.MinValue));
             if (parentToolbar != null)
             {
-                savedScale = parentToolbar.savedScale;
+                // set the flags first, setting savedScale uses them
                 savedFollowKSPAppScale = parentToolbar.savedFollowKSPAppScale;
                 savedFollowKSPUIScale = parentToolbar.savedFollowKSPUIScale;
+                savedScale = parentToolbar.savedScale;
             }
             else
             {
-                savedScale = Button.MAX_SMALL_TEX_HEIGHT;
                 savedFollowKSPAppScale = false;
                 savedFollowKSPUIScale = true;
+                savedScale = Button.MAX_SMALL_TEX_HEIGHT;
             }
 
             if (mode == Mode.TOOLBAR)
@@ -386,6 +395,19 @@ namespace Toolbar
                 CursorGrabbing.Instance.remove(this);
 
                 ToolbarManager.InternalInstance.OnCommandAdded -= updateVisibleButtons;
+            }
+
+            // the mouse cannot leave a button that is gone, so tell the button now
+            handleMouseHover(null);
+
+            foreach (Toolbar folder in new List<Toolbar>(folders.Values))
+            {
+                folder.destroy();
+            }
+            // disconnect the buttons from their commands, which live on
+            foreach (Button button in new List<Button>(buttons))
+            {
+                button.Destroy();
             }
 
             editorLockToolbar.draw(false);
@@ -765,9 +787,8 @@ namespace Toolbar
                 {
                     // make it roughly a square
                     int columns = Mathf.CeilToInt(Mathf.Sqrt(count));
-                    // they're all the same size, so let's just take the first one
-                    Button firstVisibleButton = buttons.First((b) => !b.Equals(dropdownMenuButton) && isEffectivelyUserVisible(b));
-                    float buttonWidth = firstVisibleButton.Size.x;
+                    // buttons with text can be wider than buttons with icons
+                    float buttonWidth = buttons.Where((b) => !b.Equals(dropdownMenuButton) && isEffectivelyUserVisible(b)).Max(b => b.Size.x);
                     return buttonWidth * columns + BUTTON_SPACING * (columns - 1) + PADDING * 2;
                 }
             }
@@ -1082,20 +1103,31 @@ namespace Toolbar
                         pos = new Vector2(Screen.width, Screen.height);
                     }
 
-                    Vector2 newSize = drawable.Draw(pos);
+                    Vector2 newSize;
+                    GUISkin oldSkin = GUI.skin;
+                    Color oldColor = GUI.color;
+                    bool oldEnabled = GUI.enabled;
+                    try
+                    {
+                        newSize = drawable.Draw(pos);
+                    }
+                    catch (ExitGUIException)
+                    {
+                        // used by Unity to stop processing the current event, not an error
+                        throw;
+                    }
+                    catch (Exception e)
+                    {
+                        button.command.logDrawableError(e);
+                        GUI.skin = oldSkin;
+                        GUI.color = oldColor;
+                        GUI.enabled = oldEnabled;
+                        continue;
+                    }
                     if (Event.current.type == EventType.Repaint)
                     {
-                        if (!newSize.Equals(size))
-                        {
-                            if (haveOldSize)
-                            {
-                                drawableSizes[button] = newSize;
-                            }
-                            else
-                            {
-                                drawableSizes.Add(button, newSize);
-                            }
-                        }
+                        // always remember the first size, even if it is the assumed one, or the drawable stays off-screen
+                        drawableSizes[button] = newSize;
                     }
                 }
                 else
@@ -1132,7 +1164,14 @@ namespace Toolbar
                     IDrawable drawable = button.command.Drawable;
                     if (drawable != null)
                     {
-                        drawable.Update();
+                        try
+                        {
+                            drawable.Update();
+                        }
+                        catch (Exception e)
+                        {
+                            button.command.logDrawableError(e);
+                        }
                     }
                 }
             }
@@ -1147,7 +1186,7 @@ namespace Toolbar
                 }
 
                 // auto-close drop-down menu when pause menu is opened
-                if (Utils.isPauseMenuOpen())
+                if ((dropdownMenu != null) && Utils.isPauseMenuOpen())
                 {
                     dropdownMenu.destroy();
                     dropdownMenu = null;
@@ -1306,9 +1345,9 @@ namespace Toolbar
             savedButtonOrder = toolbarNode.get("buttonOrder", string.Empty).Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
             savedVisibleButtons = new HashSet<string>(toolbarNode.get("visibleButtons", string.Empty).Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
 
-            savedScale = toolbarNode.get("scale", Button.MAX_SMALL_TEX_HEIGHT);
             savedFollowKSPAppScale = toolbarNode.get("followKSPAppScale", false);
             savedFollowKSPUIScale = toolbarNode.get("followKSPUIScale", true);
+            savedScale = toolbarNode.get("scale", Button.MAX_SMALL_TEX_HEIGHT);
 
             if (toolbarNode.HasNode("folders"))
             {
@@ -1321,7 +1360,7 @@ namespace Toolbar
                         texturePath = "000_Toolbar/folder";
                     }
                     string toolTip = folderNode.get("toolTip", string.Empty);
-                    HashSet<string> buttonIds = new HashSet<string>(folderNode.get("buttons", string.Empty).Split(new char[] { ',' }));
+                    HashSet<string> buttonIds = new HashSet<string>(folderNode.get("buttons", string.Empty).Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
 
                     Toolbar folder = createFolder(folderId, texturePath, toolTip, false);
 
@@ -1337,7 +1376,8 @@ namespace Toolbar
 
         private bool textureExists(string texturePath)
         {
-            return Utils.TextureFileExists(Utils.TexPathname(texturePath));
+            // the icon picker offers all textures in the game database, which also has file types we cannot load ourselves
+            return Utils.TextureFileExists(Utils.TexPathname(texturePath)) || GameDatabase.Instance.ExistsTexture(texturePath);
         }
 
         internal void saveSettings(ConfigNode toolbarNode)
@@ -1772,12 +1812,30 @@ namespace Toolbar
                         buttons.Insert(hoveredButtonIdx, draggedButton);
                     }
 
-                    savedButtonOrder = buttons.Where(b => !b.Equals(dropdownMenuButton)).Select(b => b.FullId).ToList();
+                    // buttons that do not exist right now (other scene, plugin not ready yet) must keep their place and folder
+                    HashSet<string> existingIds = new HashSet<string>(buttons.Concat(folders.Values.SelectMany(f => f.buttons)).Select(b => b.FullId));
+
+                    List<string> newButtonOrder = buttons.Where(b => !b.Equals(dropdownMenuButton)).Select(b => b.FullId).ToList();
+                    string previousId = null;
+                    foreach (string id in savedButtonOrder)
+                    {
+                        // a missing internal button is a deleted folder, that one does not come back
+                        if (!existingIds.Contains(id) && !newButtonOrder.Contains(id) && !id.StartsWith(ToolbarManager.NAMESPACE_INTERNAL + "."))
+                        {
+                            newButtonOrder.Insert((previousId != null) ? (newButtonOrder.IndexOf(previousId) + 1) : 0, id);
+                        }
+                        if (newButtonOrder.Contains(id))
+                        {
+                            previousId = id;
+                        }
+                    }
+                    savedButtonOrder = newButtonOrder;
 
                     Dictionary<string, FolderSettings> newSavedFolderSettings = new Dictionary<string, FolderSettings>();
                     foreach (KeyValuePair<string, Toolbar> entry in folders)
                     {
                         HashSet<string> folderButtonIds = new HashSet<string>(entry.Value.buttons.Select(b => b.FullId));
+                        folderButtonIds.UnionWith(savedFolderSettings[entry.Key].buttons.Where(id => !existingIds.Contains(id)));
                         newSavedFolderSettings.Add(entry.Key, new FolderSettings()
                         {
                             toolTip = savedFolderSettings[entry.Key].toolTip,
@@ -2019,7 +2077,7 @@ namespace Toolbar
                 bool setCursor = (hoveredButton != null) || (draggedButton != null);
                 if (setCursor)
                 {
-                    Cursor.SetCursor(Utils.GetTextureFromFile("000_Toolbar/move-cursor", false), new Vector2(10, 10), CursorMode.ForceSoftware);
+                    Cursor.SetCursor(Utils.GetCursorTexture("000_Toolbar/move-cursor"), new Vector2(10, 10), CursorMode.ForceSoftware);
                 }
                 return setCursor;
             }

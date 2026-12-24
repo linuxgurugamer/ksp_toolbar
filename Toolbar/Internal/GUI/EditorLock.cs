@@ -38,14 +38,18 @@ namespace Toolbar {
 		}
 
 		internal void draw(bool lockEditor) {
-			if (HighLogic.LoadedSceneIsEditor) {
-				if (lockEditor && !editorLocked) {
-					EditorLogic.fetch.Lock(true, true, true, lockId);
-					editorLocked = true;
-				} else if (!lockEditor && editorLocked) {
+			bool inEditor = HighLogic.LoadedSceneIsEditor && (EditorLogic.fetch != null);
+			if (lockEditor && !editorLocked && inEditor) {
+				EditorLogic.fetch.Lock(true, true, true, lockId);
+				editorLocked = true;
+			} else if (!lockEditor && editorLocked) {
+				if (inEditor) {
 					EditorLogic.fetch.Unlock(lockId);
-					editorLocked = false;
+				} else {
+					// already left the editor, make sure the lock does not stay behind
+					InputLockManager.RemoveControlLock(lockId);
 				}
+				editorLocked = false;
 			}
 		}
 	}

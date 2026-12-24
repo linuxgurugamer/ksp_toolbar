@@ -101,7 +101,7 @@ namespace Toolbar {
 						throw new ArgumentException("texture path must use forward slash instead of backslash: " + value);
 					}
 
-					if (!string.Equals(texturePath_, value)) {
+					if (!string.Equals(bigTexturePath_, value)) {
                         bigTexturePath_ = value;
 
 						fireChange();
@@ -167,7 +167,7 @@ namespace Toolbar {
 		public bool EffectivelyVisible {
 			get {
 				if (!destroyed) {
-					if (Visible && (TexturePath != null)) {
+					if (Visible && ((TexturePath != null) || (Text != null))) {
 						try {
 							return (Visibility == null) || Visibility.Visible;
 						} catch (Exception e) {
@@ -221,6 +221,7 @@ namespace Toolbar {
 				if (!destroyed) {
 					if (drawable_ != value) {
 						drawable_ = value;
+						drawableErrorLogged = false;
 
 						fireChange();
 					}
@@ -258,6 +259,7 @@ namespace Toolbar {
 		internal readonly bool IsInternal;
 
 		private bool destroyed;
+		private bool drawableErrorLogged;
 
 		internal Command(string @namespace, string id) {
 			checkId(@namespace, "namespace");
@@ -317,6 +319,17 @@ namespace Toolbar {
 						Log.error(e, "error while handling mouse leave event: {0}", FullId);
 					}
 				}
+			}
+		}
+
+		/// <summary>
+		/// Logs an error thrown by the button's drawable. Drawables are called several times per frame,
+		/// so only the first error of each drawable is logged.
+		/// </summary>
+		internal void logDrawableError(Exception e) {
+			if (!drawableErrorLogged) {
+				drawableErrorLogged = true;
+				Log.error(e, "error in drawable of button {0}, further errors of this drawable will not be logged", FullId);
 			}
 		}
 

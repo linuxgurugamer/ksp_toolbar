@@ -64,6 +64,13 @@ namespace Toolbar
             {
                 buttons.Add(new Button(command));
             }
+            OnDestroy += () =>
+            {
+                foreach (Button button in buttons)
+                {
+                    button.Destroy();
+                }
+            };
         }
 
         internal override void drawContents()
@@ -89,10 +96,10 @@ namespace Toolbar
             GUIStyle labelStyle = new GUIStyle(GUI.skin.label);
             labelStyle.wordWrap = false;
 
-            string lastNamespace = buttons.First().Namespace;
+            string lastNamespace = null;
             foreach (Button button in buttons)
             {
-                if (button.Namespace != lastNamespace)
+                if ((lastNamespace != null) && (button.Namespace != lastNamespace))
                 {
                     Separator.Instance.drawMenuOption();
                 }

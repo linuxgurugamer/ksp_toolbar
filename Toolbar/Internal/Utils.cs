@@ -132,6 +132,7 @@ namespace Toolbar
                     Buffer.BlockCopy(bytes, DDS_HEADER_SIZE, dxtBytes, 0, bytes.Length - DDS_HEADER_SIZE);
 
                     // load the texture
+                    UnityEngine.Object.Destroy(texture);
                     texture = new Texture2D(width, height, texFmt, false);
                     texture.LoadRawTextureData(dxtBytes);
                     texture.Apply();
@@ -140,14 +141,21 @@ namespace Toolbar
                 {
                     Log.error($"! Invalid DDS Image:  '{path}'  (Exception was thrown during read operation: '{ex.Message}')");
                     Log.error("^ To fix this issue, reinstall the mod specified by the above path, and/or contact the mod author.");
+                    return false;
                 }
             }
             else texture.LoadImage(System.IO.File.ReadAllBytes(path));
 
             return true;
         }
-        internal static Texture2D GetTexture(string texturePath)
+        /// <summary>
+        /// Gets a texture from a file, or from the game database if there is no such file.
+        /// </summary>
+        /// <param name="loadedFromFile">true if the texture was newly created from a file. The caller must destroy it when it is no longer needed.
+        /// Textures from the game database are shared and must not be destroyed.</param>
+        internal static Texture2D GetTexture(string texturePath, out bool loadedFromFile)
         {
+            loadedFromFile = false;
             Texture2D tmptexture = null;
             string filePath = TexPathname(texturePath);
             if (!Utils.TextureFileExists(filePath))
@@ -165,6 +173,7 @@ namespace Toolbar
             else
             {
                 tmptexture = GetTextureFromFile(texturePath, false);
+                loadedFromFile = tmptexture != null;
 
                 if (tmptexture == null)
                     Log.info("GetTexture, texture not found after check for file, texturePath: " + texturePath);
@@ -189,6 +198,12 @@ namespace Toolbar
 
         static readonly string[] recognizedImgFileExtensions = new string[] { "png", "jpg", "gif", "dds" };
 
+        private static bool isRecognizedImage(string path, StringComparison sCompareType)
+        {
+            string ext = Path.GetExtension(path).TrimStart('.');
+            return recognizedImgFileExtensions.Any(recognizedExt => recognizedExt.Equals(ext, sCompareType));
+        }
+
         /// <summary>
         /// Attempts to resolve the given filepath by searching for files with similar extensions.
         /// </summary>
@@ -202,15 +217,27 @@ namespace Toolbar
             if (fullPath.Length < 1 || System.IO.File.Exists(fullPath))
                 return fullPath; //< short circuit
 
-            int sepPos;
-            string ext;
-            for (var enumerator = System.IO.Directory.EnumerateFiles(Path.GetDirectoryName(fullPath), Path.GetFileNameWithoutExtension(fullPath) + ".*", fSearchType).GetEnumerator(); enumerator.MoveNext();)
+            string dir = Path.GetDirectoryName(fullPath);
+            if (System.IO.Directory.Exists(dir))
             {
-                sepPos = enumerator.Current.LastIndexOf('.');
-                ext = sepPos == -1 ? "" : enumerator.Current.Substring(sepPos + 1);
-                if (ext.Length > 0 && recognizedImgFileExtensions.Any(recognizedExt => recognizedExt.Equals(ext, sCompareType)))
+                // the path usually has no extension, so anything after a dot is part of the name (for example "icon_v1.1")
+                string fileName = Path.GetFileName(fullPath);
+                List<string> names = new List<string>() { fileName };
+                if (isRecognizedImage(fileName, sCompareType))
                 {
-                    return enumerator.Current;
+                    // the path does have an extension, also look for the same image in another format
+                    names.Add(Path.GetFileNameWithoutExtension(fileName));
+                }
+
+                foreach (string name in names)
+                {
+                    foreach (string file in System.IO.Directory.EnumerateFiles(dir, name + ".*", fSearchType))
+                    {
+                        if (Path.GetFileNameWithoutExtension(file).Equals(name, sCompareType) && isRecognizedImage(file, sCompareType))
+                        {
+                            return file;
+                        }
+                    }
                 }
             }
 
@@ -244,7 +271,24 @@ namespace Toolbar
             if (LoadImageFromFile(ref tex, TexPathname(path)))
                 return tex;
             Log.error("GetTextureFromFile, error loading: " + TexPathname(path));
+            UnityEngine.Object.Destroy(tex);
             return null;
+        }
+
+        static readonly Dictionary<string, Texture2D> cursorTextures = new Dictionary<string, Texture2D>();
+
+        /// <summary>
+        /// Gets a mouse cursor texture. Cursors are set every frame, so each texture is loaded only once and then shared.
+        /// </summary>
+        internal static Texture2D GetCursorTexture(string path)
+        {
+            Texture2D tex;
+            if (!cursorTextures.TryGetValue(path, out tex) || (tex == null))
+            {
+                tex = GetTextureFromFile(path, false);
+                cursorTextures[path] = tex;
+            }
+            return tex;
         }
     }
 }

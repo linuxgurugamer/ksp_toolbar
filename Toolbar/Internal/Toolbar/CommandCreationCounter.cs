@@ -30,6 +30,9 @@ using System.Text;
 
 namespace Toolbar {
 	internal class CommandCreationCounter {
+		private const long PERIOD = 10000; // ms
+		private const int MAX_CREATIONS = 100;
+
 		internal static readonly CommandCreationCounter Instance = new CommandCreationCounter();
 
 		private Dictionary<string, long> firstCreation = new Dictionary<string, long>();
@@ -41,27 +44,24 @@ namespace Toolbar {
 
 		internal bool add(Command command) {
 			string key = command.FullId;
-			if (!creationCounts.addOrUpdate(key, 1, c => c + 1)) {
-				firstCreation.Add(key, DateTime.UtcNow.getSeconds());
+			if (allTimeBadIds.Contains(key)) {
+				return false;
 			}
 
-			check();
-
-			return !allTimeBadIds.Contains(key);
-		}
-
-		private void check() {
+			// count creations in periods of 10 sec, a new period starts with the first creation after the last one ended
 			long now = DateTime.UtcNow.getSeconds();
-			List<string> badIds = new List<string>(firstCreation.Keys.Where(
-				id => (creationCounts[id] >= 100) && ((now - firstCreation[id]) <= 10000)));
-			foreach (string id in badIds) {
-				Log.warn("button {0} has been created excessively often during the last 10 sec - respective plugin may be broken", id);
-
-				// disable warnings for this button
-				firstCreation[id] = -1;
-				creationCounts[id] = -1;
-				allTimeBadIds.Add(id);
+			if (!firstCreation.ContainsKey(key) || ((now - firstCreation[key]) > PERIOD)) {
+				firstCreation[key] = now;
+				creationCounts[key] = 0;
 			}
+			creationCounts[key]++;
+
+			if (creationCounts[key] >= MAX_CREATIONS) {
+				Log.warn("button {0} has been created excessively often during the last 10 sec - respective plugin may be broken", key);
+				allTimeBadIds.Add(key);
+				return false;
+			}
+			return true;
 		}
 	}
 }

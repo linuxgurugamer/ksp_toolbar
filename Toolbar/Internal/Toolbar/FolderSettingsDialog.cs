@@ -71,6 +71,7 @@ namespace Toolbar {
 			};
 
 			iconPickerButton = new Button(iconPickerCommand);
+			OnDestroy += () => iconPickerButton.Destroy();
 		}
 
 		private void openIconPicker() {
