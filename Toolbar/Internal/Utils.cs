@@ -141,6 +141,7 @@ namespace Toolbar
                 {
                     Log.error($"! Invalid DDS Image:  '{path}'  (Exception was thrown during read operation: '{ex.Message}')");
                     Log.error("^ To fix this issue, reinstall the mod specified by the above path, and/or contact the mod author.");
+                    return false;
                 }
             }
             else texture.LoadImage(System.IO.File.ReadAllBytes(path));
@@ -197,6 +198,12 @@ namespace Toolbar
 
         static readonly string[] recognizedImgFileExtensions = new string[] { "png", "jpg", "gif", "dds" };
 
+        private static bool isRecognizedImage(string path, StringComparison sCompareType)
+        {
+            string ext = Path.GetExtension(path).TrimStart('.');
+            return recognizedImgFileExtensions.Any(recognizedExt => recognizedExt.Equals(ext, sCompareType));
+        }
+
         /// <summary>
         /// Attempts to resolve the given filepath by searching for files with similar extensions.
         /// </summary>
@@ -210,15 +217,27 @@ namespace Toolbar
             if (fullPath.Length < 1 || System.IO.File.Exists(fullPath))
                 return fullPath; //< short circuit
 
-            int sepPos;
-            string ext;
-            for (var enumerator = System.IO.Directory.EnumerateFiles(Path.GetDirectoryName(fullPath), Path.GetFileNameWithoutExtension(fullPath) + ".*", fSearchType).GetEnumerator(); enumerator.MoveNext();)
+            string dir = Path.GetDirectoryName(fullPath);
+            if (System.IO.Directory.Exists(dir))
             {
-                sepPos = enumerator.Current.LastIndexOf('.');
-                ext = sepPos == -1 ? "" : enumerator.Current.Substring(sepPos + 1);
-                if (ext.Length > 0 && recognizedImgFileExtensions.Any(recognizedExt => recognizedExt.Equals(ext, sCompareType)))
+                // the path usually has no extension, so anything after a dot is part of the name (for example "icon_v1.1")
+                string fileName = Path.GetFileName(fullPath);
+                List<string> names = new List<string>() { fileName };
+                if (isRecognizedImage(fileName, sCompareType))
                 {
-                    return enumerator.Current;
+                    // the path does have an extension, also look for the same image in another format
+                    names.Add(Path.GetFileNameWithoutExtension(fileName));
+                }
+
+                foreach (string name in names)
+                {
+                    foreach (string file in System.IO.Directory.EnumerateFiles(dir, name + ".*", fSearchType))
+                    {
+                        if (Path.GetFileNameWithoutExtension(file).Equals(name, sCompareType) && isRecognizedImage(file, sCompareType))
+                        {
+                            return file;
+                        }
+                    }
                 }
             }
 

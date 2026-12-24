@@ -177,7 +177,7 @@ namespace Toolbar {
 #if DEBUG
 						LogLevel.INFO
 #else
-						LogLevel.WARN
+						LogLevel.ERROR
 #endif
 					).ToString()));
 				checkForUpdates = toolbarsNode.get("checkForUpdates", true);
