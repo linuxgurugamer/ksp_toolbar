@@ -71,16 +71,21 @@ namespace Toolbar
         }
 
         private Vector2? size_ = null;
-        private int oldSavedScale = 24;
+        private int oldScale = 24;
         internal Vector2 Size
         {
             get
             {
-                if (size_ == null || (toolbar != null && oldSavedScale != toolbar.savedScale))
+                if (size_ == null || (toolbar != null && oldScale != toolbar.adjustedSavedScale))
                 {
                     if (toolbar != null)
                     {
-                        oldSavedScale = toolbar.savedScale;
+                        if (oldScale != toolbar.adjustedSavedScale)
+                        {
+                            // the texture and font size depend on the scale, too
+                            clearCaches();
+                            oldScale = toolbar.adjustedSavedScale;
+                        }
                         toolbar.scaleChanged = true;
                     }
                     if (toolbarDropdown)
@@ -92,12 +97,12 @@ namespace Toolbar
                         if (toolbar != null)
                             size_ = new Vector2(toolbar.adjustedSavedScale + PADDING * 2, toolbar.adjustedSavedScale + PADDING * 2);
                         else
-                            size_ = new Vector2(oldSavedScale, oldSavedScale);
+                            size_ = new Vector2(oldScale, oldScale);
                     }
                     else
                     {
                         var s = Style;
-                        s.fontSize = Style.fontSize * oldSavedScale / 24;
+                        s.fontSize = Style.fontSize * oldScale / 24;
                         var tmpsize_ = s.CalcSize(Content);
                         tmpsize_.x += s.padding.left + s.padding.right;
                         tmpsize_.y += s.padding.top + s.padding.bottom;
@@ -403,7 +408,7 @@ namespace Toolbar
                 bool oldEnabled = GUI.enabled;
                 GUI.enabled = enabled && command.Enabled;
                 var s = Style;
-                s.fontSize = Style.fontSize * oldSavedScale / 24;
+                s.fontSize = Style.fontSize * oldScale / 24;
                 bool clicked = GUI.Button(rect, Content, s);
 
                 GUI.enabled = oldEnabled;

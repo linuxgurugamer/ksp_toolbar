@@ -296,15 +296,16 @@ namespace Toolbar
             rect = new Rectangle(new Rect(DEFAULT_X, DEFAULT_Y, DEFAULT_WIDTH, float.MinValue));
             if (parentToolbar != null)
             {
-                savedScale = parentToolbar.savedScale;
+                // set the flags first, setting savedScale uses them
                 savedFollowKSPAppScale = parentToolbar.savedFollowKSPAppScale;
                 savedFollowKSPUIScale = parentToolbar.savedFollowKSPUIScale;
+                savedScale = parentToolbar.savedScale;
             }
             else
             {
-                savedScale = Button.MAX_SMALL_TEX_HEIGHT;
                 savedFollowKSPAppScale = false;
                 savedFollowKSPUIScale = true;
+                savedScale = Button.MAX_SMALL_TEX_HEIGHT;
             }
 
             if (mode == Mode.TOOLBAR)
@@ -1306,9 +1307,9 @@ namespace Toolbar
             savedButtonOrder = toolbarNode.get("buttonOrder", string.Empty).Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
             savedVisibleButtons = new HashSet<string>(toolbarNode.get("visibleButtons", string.Empty).Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
 
-            savedScale = toolbarNode.get("scale", Button.MAX_SMALL_TEX_HEIGHT);
             savedFollowKSPAppScale = toolbarNode.get("followKSPAppScale", false);
             savedFollowKSPUIScale = toolbarNode.get("followKSPUIScale", true);
+            savedScale = toolbarNode.get("scale", Button.MAX_SMALL_TEX_HEIGHT);
 
             if (toolbarNode.HasNode("folders"))
             {

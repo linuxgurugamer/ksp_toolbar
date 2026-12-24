@@ -34,7 +34,7 @@ namespace Toolbar
             //
             // eg : Localizer.Format("#ID")
             //
-            Title = Localizer.Format("#TOOLBAR_UI_CONFIG_VISIBLE_TITLE");
+            Title = Localizer.Format("#TOOLBAR_UI_SCALE_VISIBLE_TITLE");
 
             Dialog = true;
             this.toolbar = toolbar;
@@ -82,32 +82,35 @@ namespace Toolbar
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
+            // the slider returns fractions, but only whole numbers are saved
+            int newScale = (int)scale;
             if (followKSPUIScale != toolbar.savedFollowKSPUIScale ||
                 followKSPAppScale != toolbar.savedFollowKSPAppScale ||
-                scale != toolbar.savedScale)
+                newScale != toolbar.savedScale)
             {
-                toolbar.savedScale = (int)scale;
+                // set the flags first, setting savedScale uses them
                 toolbar.savedFollowKSPAppScale = followKSPAppScale;
                 toolbar.savedFollowKSPUIScale = followKSPUIScale;
+                toolbar.savedScale = newScale;
                 //if (ApplyToAllToolbars)
                 {
                     foreach (var toolbar in ToolbarManager.InternalInstance.toolbars)
                     {
-                        toolbar.Value.savedScale = (int)scale;
                         toolbar.Value.savedFollowKSPAppScale = followKSPAppScale;
                         toolbar.Value.savedFollowKSPUIScale = followKSPUIScale;
+                        toolbar.Value.savedScale = newScale;
 
                         foreach (var folder in toolbar.Value.folders)
                         {
-                            folder.Value.savedScale = (int)scale;
                             folder.Value.savedFollowKSPAppScale = followKSPAppScale;
                             folder.Value.savedFollowKSPUIScale = followKSPUIScale;
+                            folder.Value.savedScale = newScale;
                         }
                         foreach (var folderButtons in toolbar.Value.folderButtons)
                         {
-                            folderButtons.Value.savedScale = (int)scale;
                             folderButtons.Value.savedFollowKSPAppScale = followKSPAppScale;
                             folderButtons.Value.savedFollowKSPUIScale = followKSPUIScale;
+                            folderButtons.Value.savedScale = newScale;
                         }
                     }
                 }
