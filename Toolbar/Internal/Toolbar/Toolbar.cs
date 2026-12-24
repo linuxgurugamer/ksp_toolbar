@@ -216,6 +216,8 @@ namespace Toolbar
             }
         }
 
+        private static int nextLockId = 0;
+
         private Mode mode;
         private Toolbar parentToolbar;
         private Rectangle rect;
@@ -269,9 +271,9 @@ namespace Toolbar
         private Rect draggedButtonRect;
         private Button buttonOrderHoveredButton;
         private List<string> savedButtonOrder = new List<string>();
-        private EditorLock editorLockToolbar = new EditorLock("ToolbarPlugin_toolbar");
-        private EditorLock editorLockDrag = new EditorLock("ToolbarPlugin_drag");
-        private EditorLock editorLockReorder = new EditorLock("ToolbarPlugin_buttonReorder");
+        private EditorLock editorLockToolbar;
+        private EditorLock editorLockDrag;
+        private EditorLock editorLockReorder;
         internal Dictionary<string, Toolbar> folders = new Dictionary<string, Toolbar>();
         internal Dictionary<Button, Toolbar> folderButtons = new Dictionary<Button, Toolbar>();
         private Dictionary<string, FolderSettings> savedFolderSettings = new Dictionary<string, FolderSettings>();
@@ -288,6 +290,12 @@ namespace Toolbar
             this.mode = mode;
             this.parentToolbar = parentToolbar;
             this.relativePosition = preferredRelativePosition;
+
+            // toolbars and folders must not share lock IDs, or they would release each other's locks
+            int lockId = nextLockId++;
+            editorLockToolbar = new EditorLock("ToolbarPlugin_toolbar_" + lockId);
+            editorLockDrag = new EditorLock("ToolbarPlugin_drag_" + lockId);
+            editorLockReorder = new EditorLock("ToolbarPlugin_buttonReorder_" + lockId);
 
             visibleButtons = new VisibleButtons(buttons, isEffectivelyUserVisible);
 
