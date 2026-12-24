@@ -1321,7 +1321,7 @@ namespace Toolbar
                         texturePath = "000_Toolbar/folder";
                     }
                     string toolTip = folderNode.get("toolTip", string.Empty);
-                    HashSet<string> buttonIds = new HashSet<string>(folderNode.get("buttons", string.Empty).Split(new char[] { ',' }));
+                    HashSet<string> buttonIds = new HashSet<string>(folderNode.get("buttons", string.Empty).Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
 
                     Toolbar folder = createFolder(folderId, texturePath, toolTip, false);
 
@@ -1772,12 +1772,30 @@ namespace Toolbar
                         buttons.Insert(hoveredButtonIdx, draggedButton);
                     }
 
-                    savedButtonOrder = buttons.Where(b => !b.Equals(dropdownMenuButton)).Select(b => b.FullId).ToList();
+                    // buttons that do not exist right now (other scene, plugin not ready yet) must keep their place and folder
+                    HashSet<string> existingIds = new HashSet<string>(buttons.Concat(folders.Values.SelectMany(f => f.buttons)).Select(b => b.FullId));
+
+                    List<string> newButtonOrder = buttons.Where(b => !b.Equals(dropdownMenuButton)).Select(b => b.FullId).ToList();
+                    string previousId = null;
+                    foreach (string id in savedButtonOrder)
+                    {
+                        // a missing internal button is a deleted folder, that one does not come back
+                        if (!existingIds.Contains(id) && !newButtonOrder.Contains(id) && !id.StartsWith(ToolbarManager.NAMESPACE_INTERNAL + "."))
+                        {
+                            newButtonOrder.Insert((previousId != null) ? (newButtonOrder.IndexOf(previousId) + 1) : 0, id);
+                        }
+                        if (newButtonOrder.Contains(id))
+                        {
+                            previousId = id;
+                        }
+                    }
+                    savedButtonOrder = newButtonOrder;
 
                     Dictionary<string, FolderSettings> newSavedFolderSettings = new Dictionary<string, FolderSettings>();
                     foreach (KeyValuePair<string, Toolbar> entry in folders)
                     {
                         HashSet<string> folderButtonIds = new HashSet<string>(entry.Value.buttons.Select(b => b.FullId));
+                        folderButtonIds.UnionWith(savedFolderSettings[entry.Key].buttons.Where(id => !existingIds.Contains(id)));
                         newSavedFolderSettings.Add(entry.Key, new FolderSettings()
                         {
                             toolTip = savedFolderSettings[entry.Key].toolTip,

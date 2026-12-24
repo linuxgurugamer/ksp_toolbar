@@ -100,7 +100,10 @@ namespace Toolbar {
 			Log.trace("ToolbarManager.OnDestroy()");
 
 			if (running) {
-				saveSettings(ToolbarGameScene.MAINMENU);
+				// the toolbars belong to the scene the game was in, there are none in the main menu
+				if (isRelevantGameScene(gameScene)) {
+					saveSettings();
+				}
 
 				GameEvents.onHideUI.Remove(onHideUI);
 				GameEvents.onShowUI.Remove(onShowUI);
@@ -199,6 +202,10 @@ namespace Toolbar {
             Log.info("loadSettings()");
 			if (settings == null) {
 				settings = ConfigNode.Load(SETTINGS_FILE) ?? new ConfigNode();
+				if (settings.HasNode("toolbars")) {
+					// older versions saved toolbars of other scenes here, they were never shown
+					settings.GetNode("toolbars").RemoveNodes(ToolbarGameScene.MAINMENU.ToString());
+				}
 			}
 			convertSettings();
 			return settings;
@@ -226,7 +233,7 @@ namespace Toolbar {
 
 					toolbarsNode.RemoveNode("toolbar");
 
-					saveSettings(ToolbarGameScene.MAINMENU);
+					settings.Save(SETTINGS_FILE);
 					settings = ConfigNode.Load(SETTINGS_FILE);
 				}
 			}
